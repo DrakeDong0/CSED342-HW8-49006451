@@ -242,11 +242,8 @@ if bonus:
       "time', 128 new tokens, temperature 0.8, top-k 40, and seed 2026.")
     blocks.append(("sample", (REPORT / "experiments" / "best_generated.txt").read_text().strip()))
     p((REPORT / "experiments" / "sample_discussion.txt").read_text().strip())
-    p("The README lists the commands and checkpoint paths for each experiment. Use "
-      "python run_bonus.py --out-root runs/bonus_reproduction "
-      "--artifacts report/experiments_reproduction to repeat all three runs in fresh "
-      "directories. Logs, metrics, configurations, and validation histories are retained "
-      "under report/experiments/.")
+    p("Reproduction commands, checkpoint paths, and full configurations are listed in "
+      "report/experiments/README.md. The same directory contains the logs and metrics.")
 
 page()
 h("Baseline generated text")

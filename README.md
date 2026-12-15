@@ -18,13 +18,15 @@ Complete this table after training the baseline model (Problem 2). Include the s
 | :--- | ---: | ---: | ---: |
 | Baseline (Problem 2) | 8.1726 | 8.0198 | 4,902,400 |
 
-Problems 1 and 2 are complete. All eight provided tests passed. The baseline was trained from scratch for the full 5,000 steps with batch size 16 and the unchanged supplied settings. Validation selected the checkpoint at step 5,000. This run used Python 3.12.15, PyTorch 2.15.0, and the Apple M2 GPU through MPS; training wall time was 440.85 seconds. Problem 3 was not attempted.
+Problems 1 and 2 are complete. All eight provided tests passed. The baseline was trained from scratch for the full 5,000 steps with batch size 16 and the unchanged supplied settings. Validation selected the checkpoint at step 5,000. This run used Python 3.12.15, PyTorch 2.15.0, and the Apple M2 GPU through MPS; training wall time was 440.85 seconds. Problem 3 is also complete; its separate experiment results are listed below.
 
 Measured results and supporting artifacts: [metrics](report/metrics.json), [validation history](report/training_history.csv), [generated example](report/generated.txt), and [test output](report/test_results.txt). The [editable report](report/report.md) covers the written answers, implementation, results, and generation discussion.
 
-**Report:** [Final report PDF](report/final_report.pdf) (create the `report/` directory yourself).
+**Report:** [Final report PDF](report/final_report.pdf), covering Problems 1, 2, and 3.
 
 **Best checkpoint:** [best.pt](runs/baseline/best.pt)
+
+**Best optional checkpoint:** [rotary_lr/best.pt](runs/rotary_lr/best.pt), selected by validation PPL. Validation PPL is **5.5166**, test PPL is **5.4616**, and the model has **4,870,144 parameters**.
 
 ### PPL (Perplexity)
 
@@ -146,7 +148,34 @@ python evaluate.py --module model_refined --checkpoint runs/refinement/best.pt -
 
 Keep the optional model within 5M parameters and use the same dataset and evaluation procedure, including the fixed BPE tokenizer with vocabulary size 512 and context length 128. If you attempt Problem 3, briefly explain each method you tried, why you chose it, and what the results show. Compare measured validation PPL and parameter counts with the baseline model (Problem 2), and cite any resources used. Optional results do not replace the required result table.
 
-No optional experiments were attempted in this submission. Make a separate, meaningful commit for each improvement or experiment if attempting this problem later, and push your changes to GitHub as you work.
+Three controlled experiments were completed. Each trained from scratch for 5,000 steps using batch size 16, seed 2026, the supplied dataset and tokenizer, and context length 128. The required baseline code and checkpoint are unchanged. All 14 tests passed, including six checks for the optional architecture.
+
+| Method | Validation PPL ↓ | Parameters | Checkpoint |
+| :--- | ---: | ---: | :--- |
+| Baseline (Problem 2) | 8.1726 | 4,902,400 | [baseline](runs/baseline/best.pt) |
+| Pre-LN | 6.8652 | 4,902,912 | [prenorm](runs/prenorm/best.pt) |
+| Pre-LN + RoPE | 6.0927 | 4,870,144 | [rotary](runs/rotary/best.pt) |
+| Pre-LN + RoPE, peak LR 0.0006 | **5.5166** | 4,870,144 | [rotary_lr](runs/rotary_lr/best.pt) |
+
+Pre-normalization moves LayerNorm inside each residual branch and adds a final LayerNorm. RoPE replaces the learned position table with rotations of Query and Key vectors. The last experiment changes only the learning-rate schedule's scale, doubling the peak from 0.0003 to 0.0006. These changes reduced validation PPL by **32.5%** overall. The optional model was selected using validation PPL only, then evaluated once on the test split, giving test PPL **5.4616**. The generated example still has problems with grammar and character consistency, which are discussed in the report.
+
+The ideas follow Xiong et al., [On Layer Normalization in the Transformer Architecture](https://proceedings.mlr.press/v119/xiong20b.html), and Su et al., [RoFormer](https://arxiv.org/abs/2104.09864). Implementations and experiment results have separate commits.
+
+Full configurations, logs, validation histories, and reproduction commands are in [the experiment notes](report/experiments/README.md). The [results](report/experiments/results.json), [selected model's metrics](report/experiments/best.json), [generated text](report/experiments/best_generated.txt), and [optional test output](report/experiments/test_results.txt) are retained alongside them.
+
+Reproduce the experiments in fresh directories, preserving the submitted checkpoints:
+
+```bash
+python run_bonus.py --out-root runs/bonus_reproduction --artifacts report/experiments_reproduction
+```
+
+Evaluate and sample the submitted winning checkpoint directly:
+
+```bash
+python evaluate.py --checkpoint runs/rotary_lr/best.pt --split val
+python evaluate.py --checkpoint runs/rotary_lr/best.pt --split test
+python sample.py --checkpoint runs/rotary_lr/best.pt --prompt "Once upon a time"
+```
 
 **Evaluation:** Up to 20 additional points will be awarded based on a qualitative assessment of your work, considering the improvement in validation PPL, the variety and depth of the methods attempted, the quality of implementation, and the explanation and analysis of results. A lower PPL alone does not guarantee full credit. Meaningful attempts that do not improve PPL will also be considered.
 

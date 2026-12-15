@@ -1,0 +1,2 @@
+The model, configuration, data, trainer, and evaluator sources in source_hashes.json match commit 5e237ece17cec31af07975946cd6dd3297ec55fa.
+A later comment edit in model_refined.py clarifies the pre-normalization order. Its Python syntax tree is unchanged.

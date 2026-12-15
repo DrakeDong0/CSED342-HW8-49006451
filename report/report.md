@@ -83,7 +83,65 @@ The provided evaluator scores each token after the first once, using blocks of u
 
 <!-- pagebreak -->
 
-## Generated text
+## 3  Further improvements
+
+I tried three changes in sequence: pre-normalization, rotary positional embeddings, and a larger learning rate. Each run started from scratch and used the same dataset, tokenizer, context length 128, batch size 16, seed 2026, and 5,000 training steps. The required baseline and its checkpoint were kept unchanged.
+
+## Pre-normalization
+
+The first experiment moves LayerNorm before attention and before the MLP, leaving the residual stream outside the normalization. A final LayerNorm is applied before the vocabulary projection. I chose this arrangement because Xiong et al. [3] describe better-behaved gradients at initialization with pre-normalization. I kept the original warmup and all optimizer settings to compare the architecture change.
+
+```text
+u = x + Attention(LayerNorm_1(x))
+y = u + MLP(LayerNorm_2(u))
+```
+
+## Rotary positional embeddings
+
+The second experiment replaces the learned position table with RoPE [4]. It rotates adjacent pairs of Query and Key features by a position-dependent angle before computing attention. Values are unchanged. For pair i at position t, the angle is t * 10000^(-2i/d), where d = 32. Relative distance then appears in the Query-Key dot product. I wanted to test whether this helped more than adding a separate embedding for each position. Removing the position table saves 32,768 parameters.
+
+## Learning rate
+
+The third experiment uses the same pre-normalized RoPE model and doubles the peak learning rate from 0.0003 to 0.0006. The warmup, decay ratio, dropout, optimizer, and training budget are unchanged. This tests whether the model learns more within the fixed 5,000 steps when the learning-rate schedule is scaled up.
+
+| Method | Validation PPL | Parameters |
+| --- | --- | --- |
+| Baseline | 8.1726 | 4,902,400 |
+| Pre-LN | 6.8652 | 4,902,912 |
+| Pre-LN + RoPE | 6.0927 | 4,870,144 |
+| Pre-LN + RoPE, LR 0.0006 | 5.5166 | 4,870,144 |
+
+All variants stay below 5M parameters. All 14 tests passed, including checks for causal attention, the identity residual path, gradients, rotary values, and invariance of rotary dot products to a common position shift.
+
+<!-- pagebreak -->
+
+## 3  Results and comparison
+
+![Validation perplexity](experiments/comparison.png)
+
+Figure 2. Validation PPL for the baseline and the three optional experiments.
+
+Each change lowered validation PPL in these runs. Pre-normalization reduced it from 8.1726 to 6.8652. Replacing the learned position table with RoPE brought it down to 6.0927 while using fewer parameters. Doubling the learning rate reduced it further to 5.5166, a 32.5% reduction from the baseline. The higher-rate rotary model also learned faster early on: at step 1,000 its PPL was 9.30, compared with 10.71 for the standard-rate rotary model. All three runs used the same number of steps and training tokens.
+
+The selected model is Pre-LN + RoPE, LR 0.0006, with validation PPL 5.5166 and test PPL 5.4616. Selection used validation PPL only; the optional test evaluation was run after all three experiments finished. These are single-seed comparisons, so small differences may depend on initialization or training noise.
+
+## Sample from the selected model
+
+The prompt and sampling settings are the same as for the baseline: 'Once upon a time', 128 new tokens, temperature 0.8, top-k 40, and seed 2026.
+
+> Once upon a time there was a boy. They were two friends, Jack and Jack. They liked to play all day long. One day, Jill was walking around his house when he saw a big lake. She asked Mommy what it did. Jack thought about how quarrel it would happen it.
+>
+> Her mommy said, "Let's go look yummy our toys in a big surprise!"
+>
+> Mommy rep
+
+The lower PPL did not solve the story problems. "Jack and Jack" repeats the name, and the story switches between a boy, Jill, and Mommy without clear connections. "how quarrel it would happen it" is ungrammatical. Unlike the baseline sample, this one does not restart with "Once upon a time", but it still lacks a clear plot. It ends at "Mommy rep" when it reaches the token limit. This example gives little evidence of better story coherence despite the improvement in next-token prediction.
+
+Reproduction commands, checkpoint paths, and full configurations are listed in report/experiments/README.md. The same directory contains the logs and metrics.
+
+<!-- pagebreak -->
+
+## Baseline generated text
 
 Prompt: 'Once upon a time'. The sample below uses 128 new tokens, temperature 0.8, top-k 40, and seed 2026. It is copied directly from sample.py.
 
@@ -113,3 +171,7 @@ python sample.py --checkpoint runs/baseline_reproduction/best.pt \
 [1] CSED342, Assignment 8: Implementing a GPT Language Model, Fall 2026. Course handout included as assign8.pdf.
 
 [2] CSED342-Postech, HW8 starter code and README. https://github.com/CSED342-Postech/HW8.
+
+[3] R. Xiong et al., On Layer Normalization in the Transformer Architecture, ICML 2020. https://proceedings.mlr.press/v119/xiong20b.html.
+
+[4] J. Su et al., RoFormer: Enhanced Transformer with Rotary Position Embedding, 2021. https://arxiv.org/abs/2104.09864.

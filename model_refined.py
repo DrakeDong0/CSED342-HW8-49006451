@@ -107,7 +107,7 @@ class Block(nn.Module):
     def forward(self, x):
         """Pre-LN block; normalization is inside each residual branch."""
         # Inputs: x, self.attn, self.mlp, self.ln_1, self.ln_2.
-        # Perform Add & Norm after attention, then after FeedForward.
+        # Normalize inside each residual branch, before attention and the MLP.
         # Output: return updated embeddings (same shape as x).
         x = x + self.attn(self.ln_1(x))
         return x + self.mlp(self.ln_2(x))

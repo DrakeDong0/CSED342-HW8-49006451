@@ -14,6 +14,6 @@ test_rotary_values (test_refined.RefinedTests.test_rotary_values) ... ok
 test_roundtrip (test_tokenizer.TokenizerTests.test_roundtrip) ... ok
 
 ----------------------------------------------------------------------
-Ran 14 tests in 0.702s
+Ran 14 tests in 0.855s
 
 OK
