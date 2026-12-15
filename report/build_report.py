@@ -66,6 +66,23 @@ ax.legend(frameon=False, loc="upper right")
 fig.savefig(REPORT / "training_curve.png", dpi=220)
 plt.close(fig)
 
+bonus_path = REPORT / "experiments" / "best.json"
+bonus = json.loads(bonus_path.read_text()) if bonus_path.exists() else None
+if bonus:
+    experiments = json.loads((REPORT / "experiments" / "results.json").read_text())
+    fig, ax = plt.subplots(figsize=(7.0, 2.7), layout="constrained")
+    ax.plot([row["step"] for row in history], [row["perplexity"] for row in history],
+            label="Baseline", color="#777777", linewidth=1.5)
+    for experiment, color in zip(experiments, ("#254765", "#9b3c2b", "#426c3b")):
+        run_history = json.loads((REPORT / "experiments" / experiment["id"] / "history.json").read_text())
+        ax.plot([row["step"] for row in run_history], [row["perplexity"] for row in run_history],
+                label=experiment["label"], color=color, linewidth=1.5)
+    ax.set(xlabel="Training step", ylabel="Validation perplexity (log scale)", yscale="log")
+    ax.grid(axis="y", which="both", alpha=0.18)
+    ax.legend(frameon=False, fontsize=8, loc="upper right")
+    fig.savefig(REPORT / "experiments" / "comparison.png", dpi=220)
+    plt.close(fig)
+
 # Each tuple becomes both an editable Markdown block and a PDF flowable.
 blocks = []
 def title(text): blocks.append(("title", text))
@@ -175,8 +192,62 @@ p(f"Validation PPL dropped quickly early in training, from {history[0]['perplexi
 p("The provided evaluator scores each token after the first once, using blocks of up to "
   "128 tokens and resetting the context between blocks. The reported PPL values use this procedure.")
 
+if bonus:
+    page()
+    h("3  Further improvements")
+    p("I tried three changes in sequence: pre-normalization, rotary positional embeddings, "
+      "and a larger learning rate. Each run started from scratch and used the same dataset, "
+      "tokenizer, context length 128, batch size 16, seed 2026, and 5,000 training steps. "
+      "The required baseline and its checkpoint were kept unchanged.")
+    h("Pre-normalization")
+    p("The first experiment moves LayerNorm before attention and before the MLP, leaving "
+      "the residual stream outside the normalization. A final LayerNorm is applied before "
+      "the vocabulary projection. I chose this arrangement because Xiong et al. [3] "
+      "describe better-behaved gradients at initialization with pre-normalization. I kept "
+      "the original warmup and all optimizer settings to compare the architecture change.")
+    equation("u = x + Attention(LayerNorm_1(x))\ny = u + MLP(LayerNorm_2(u))")
+    h("Rotary positional embeddings")
+    p("The second experiment replaces the learned position table with RoPE [4]. It rotates "
+      "adjacent pairs of Query and Key features by a position-dependent angle before "
+      "computing attention. Values are unchanged. For pair i at position t, the angle is "
+      "t * 10000^(-2i/d), where d = 32. Relative distance then appears in the Query-Key "
+      "dot product. I wanted to test whether this helped more than adding a separate "
+      "embedding for each position. Removing the position table saves 32,768 parameters.")
+    h("Learning rate")
+    p("The third experiment uses the same pre-normalized RoPE model and doubles the peak "
+      "learning rate from 0.0003 to 0.0006. The warmup, decay ratio, dropout, optimizer, "
+      "and training budget are unchanged. This tests whether the model learns more within "
+      "the fixed 5,000 steps when the learning-rate schedule is scaled up.")
+    rows = [["Method", "Validation PPL", "Parameters"],
+            ["Baseline", f"{val['perplexity']:.4f}", f"{val['parameters']:,}"]]
+    rows.extend([[row["label"], f"{row['validation']['perplexity']:.4f}",
+                  f"{row['validation']['parameters']:,}"] for row in experiments])
+    table(rows, [265, 125, 110])
+    p("All variants stay below 5M parameters. All 14 tests passed, including checks for "
+      "causal attention, the identity residual path, gradients, rotary values, and "
+      "invariance of rotary dot products to a common position shift.")
+
+    page()
+    h("3  Results and comparison")
+    blocks.append(("image", "experiments/comparison.png"))
+    p("Figure 2. Validation PPL for the baseline and the three optional experiments.")
+    p((REPORT / "experiments" / "discussion.txt").read_text().strip())
+    p(f"The selected model is {bonus['label']}, with validation PPL "
+      f"{bonus['validation']['perplexity']:.4f} and test PPL {bonus['test']['perplexity']:.4f}. "
+      "Selection used validation PPL only; the optional test evaluation was run after "
+      "all three experiments finished. These are single-seed comparisons, so small "
+      "differences may depend on initialization or training noise.")
+    h("Sample from the selected model")
+    p("The prompt and sampling settings are the same as for the baseline: 'Once upon a "
+      "time', 128 new tokens, temperature 0.8, top-k 40, and seed 2026.")
+    blocks.append(("sample", (REPORT / "experiments" / "best_generated.txt").read_text().strip()))
+    p((REPORT / "experiments" / "sample_discussion.txt").read_text().strip())
+    p("Run python run_bonus.py to repeat all three experiments in fresh output directories. "
+      "The individual commands and checkpoint paths are listed in the README. Logs, "
+      "metrics, configurations, and validation histories are retained under report/experiments/.")
+
 page()
-h("Generated text")
+h("Baseline generated text")
 p("Prompt: 'Once upon a time'. The sample below uses 128 new tokens, temperature 0.8, "
   "top-k 40, and seed 2026. It is copied directly from sample.py.")
 blocks.append(("sample", sample))
@@ -198,6 +269,11 @@ p("[1] CSED342, Assignment 8: Implementing a GPT Language Model, Fall 2026. "
   "Course handout included as assign8.pdf.")
 p("[2] CSED342-Postech, HW8 starter code and README. "
   "https://github.com/CSED342-Postech/HW8.")
+if bonus:
+    p("[3] R. Xiong et al., On Layer Normalization in the Transformer Architecture, ICML 2020. "
+      "https://proceedings.mlr.press/v119/xiong20b.html.")
+    p("[4] J. Su et al., RoFormer: Enhanced Transformer with Rotary Position Embedding, 2021. "
+      "https://arxiv.org/abs/2104.09864.")
 
 
 # Markdown is an editable companion to the submitted PDF.
