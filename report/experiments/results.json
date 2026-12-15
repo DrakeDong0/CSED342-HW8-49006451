@@ -41,5 +41,48 @@
       "checkpoint_step": 5000,
       "parameters": 4902912
     }
+  },
+  {
+    "id": "rotary",
+    "label": "Pre-LN + RoPE",
+    "module": "model_refined",
+    "config": "configs/small.json",
+    "checkpoint": "runs/rotary/best.pt",
+    "model_config": {
+      "vocab_size": 512,
+      "block_size": 128,
+      "n_layer": 6,
+      "n_head": 8,
+      "n_embd": 256,
+      "dropout": 0.1,
+      "positional_encoding": "rotary"
+    },
+    "train_config": {
+      "batch_size": 16,
+      "max_steps": 5000,
+      "learning_rate": 0.0003,
+      "weight_decay": 0.1,
+      "grad_clip": 1.0,
+      "warmup_steps": 50,
+      "min_lr_ratio": 0.1,
+      "eval_interval": 100,
+      "eval_batch_size": 16,
+      "seed": 2026
+    },
+    "validation": {
+      "nll": 1.807094619177346,
+      "perplexity": 6.092720020354529,
+      "nll_sum": 203285.4949951172,
+      "bits_per_byte": 1.118945511932766,
+      "n_tokens": 112493,
+      "n_scored_bytes": 262103,
+      "block_size": 128,
+      "evaluation_scheme": "disjoint_predictions_block_reset_v1",
+      "tokenizer": "bpe",
+      "vocab_size": 512,
+      "split": "val",
+      "checkpoint_step": 5000,
+      "parameters": 4870144
+    }
   }
 ]
