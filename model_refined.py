@@ -1,12 +1,20 @@
-"""Problem 3: pre-normalized GPT. See model_prenorm.py for the first ablation.
+"""Problem 3: pre-normalized GPT with rotary positional embeddings.
 
 Pre-LN reference: https://proceedings.mlr.press/v119/xiong20b.html
+RoPE reference: https://arxiv.org/abs/2104.09864
 """
 import math
 import torch
 from torch import nn
 from torch.nn import functional as F
 from model_refined_config import GPTConfig
+
+
+def apply_rotary(x, cos, sin):
+    """Rotate adjacent feature pairs in each Query or Key head."""
+    even, odd = x[..., 0::2], x[..., 1::2]
+    return torch.stack((even * cos - odd * sin,
+                        even * sin + odd * cos), dim=-1).flatten(-2)
 
 
 def get_batch(data, batch_size, block_size, device="cpu", generator=None):
@@ -31,6 +39,7 @@ class CausalSelfAttention(nn.Module):
         self.n_embd = config.n_embd
         self.head_dim = config.n_embd // config.n_head
         self.block_size = config.block_size
+        self.use_rotary = config.positional_encoding == "rotary"
         self.c_attn = nn.Linear(config.n_embd, 3 * config.n_embd)
         self.c_proj = nn.Linear(config.n_embd, config.n_embd)
         self.attn_dropout = nn.Dropout(config.dropout)
@@ -41,6 +50,11 @@ class CausalSelfAttention(nn.Module):
             .view(1, 1, config.block_size, config.block_size),
             persistent=False,
         )
+        if self.use_rotary:
+            frequencies = 10000.0 ** (-torch.arange(0, self.head_dim, 2).float() / self.head_dim)
+            angles = torch.outer(torch.arange(config.block_size).float(), frequencies)
+            self.register_buffer("rotary_cos", angles.cos()[None, None], persistent=False)
+            self.register_buffer("rotary_sin", angles.sin()[None, None], persistent=False)
 
     def forward(self, x):
         """2a: Masked multi-head attention.
@@ -52,6 +66,10 @@ class CausalSelfAttention(nn.Module):
         # Each of q, k, v has shape (B, number of heads, T, head size).
         q, k, v = [a.reshape(batch_size, length, self.n_head, self.head_dim)
                    .transpose(1, 2) for a in (q, k, v)]
+        if self.use_rotary:
+            cos = self.rotary_cos[:, :, :length].to(q.dtype)
+            sin = self.rotary_sin[:, :, :length].to(q.dtype)
+            q, k = apply_rotary(q, cos, sin), apply_rotary(k, cos, sin)
         # True means the query may attend to the key position.
         mask = self.causal_mask[:, :, :length, :length]
         # Inputs: q, k, v, mask, self.head_dim, self.attn_dropout.
@@ -100,7 +118,8 @@ class GPT(nn.Module):
         super().__init__()
         self.config = config
         self.wte = nn.Embedding(config.vocab_size, config.n_embd)
-        self.wpe = nn.Embedding(config.block_size, config.n_embd)
+        self.wpe = (nn.Embedding(config.block_size, config.n_embd)
+                    if config.positional_encoding == "learned" else None)
         self.drop = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
         self.ln_f = nn.LayerNorm(config.n_embd, eps=1e-5)
@@ -126,7 +145,7 @@ class GPT(nn.Module):
         """2c: Predict next-token logits of shape (B, T, V), where V=512."""
         positions = torch.arange(idx.shape[1], device=idx.device)
         token_embeddings = self.wte(idx)
-        position_embeddings = self.wpe(positions)
+        position_embeddings = self.wpe(positions) if self.wpe is not None else 0
         # Inputs: token_embeddings, position_embeddings, self.drop,
         # self.blocks, self.lm_head.
         # Combine the embeddings, apply dropout, pass through the blocks,

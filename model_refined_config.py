@@ -9,7 +9,7 @@ class GPTConfig:
     n_head: int = 8
     n_embd: int = 256
     dropout: float = 0.1
-    positional_encoding: str = "learned"
+    positional_encoding: str = "rotary"
 
     def __post_init__(self):
         if min(self.block_size, self.n_layer, self.n_head, self.n_embd) < 1 or self.n_embd % self.n_head:
