@@ -2,6 +2,8 @@
 
 CSED342 | Student ID 49006451
 
+GitHub: [https://github.com/DrakeDong0/CSED342-HW8-49006451](https://github.com/DrakeDong0/CSED342-HW8-49006451)
+
 ## 1a  Self-attention
 
 Query, Key, and Value are three learned projections of a token's representation. The Query is used to look for relevant information, the Key is used to decide how well another token matches that Query, and the Value is the information taken from that token.

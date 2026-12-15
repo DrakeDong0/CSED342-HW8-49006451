@@ -88,6 +88,7 @@ blocks = []
 def title(text): blocks.append(("title", text))
 def h(text): blocks.append(("heading", text))
 def p(text): blocks.append(("paragraph", text))
+def link(label, url): blocks.append(("link", (label, url)))
 def equation(text): blocks.append(("equation", text))
 def table(rows, widths): blocks.append(("table", (rows, widths)))
 def code(text): blocks.append(("code", text))
@@ -95,6 +96,7 @@ def page(): blocks.append(("page", None))
 
 title("Assignment 8  GPT Language Model")
 p("CSED342 | Student ID 49006451")
+link("GitHub", "https://github.com/DrakeDong0/CSED342-HW8-49006451")
 h("1a  Self-attention")
 p("Query, Key, and Value are three learned projections of a token's representation. The Query "
   "is used to look for relevant information, the Key is used to decide how well another token "
@@ -284,6 +286,9 @@ for kind, value in blocks:
     elif kind in ("code", "equation"): markdown.append("```text\n" + value + "\n```")
     elif kind == "sample": markdown.append("\n".join("> " + line if line else ">" for line in value.splitlines()))
     elif kind == "image": markdown.append("![Validation perplexity](" + value + ")")
+    elif kind == "link":
+        label, url = value
+        markdown.append(f"{label}: [{url}]({url})")
     elif kind == "table":
         rows = value[0]
         markdown.append("\n".join(["| " + " | ".join(rows[0]) + " |",
@@ -315,6 +320,11 @@ for kind, value in blocks:
     if kind == "page": story.append(PageBreak())
     elif kind == "image":
         story.append(Image(str(REPORT / value), width=500, height=193))
+    elif kind == "link":
+        label, url = value
+        story.append(Paragraph(
+            f'{escape(label)}: <link href="{escape(url, quote=True)}">{escape(url)}</link>',
+            styles["paragraph"]))
     elif kind == "table":
         rows, widths = value
         cells = [[Paragraph(escape(cell), styles["header" if i == 0 else "cell"])

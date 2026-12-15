@@ -8,11 +8,13 @@
 **Deadline:** December 26, 2026, 23:59 KST  
 **Submission:** Your public GitHub repository URL **and** final report PDF on PLMS.
 
+**Submission repository:** [DrakeDong0/CSED342-HW8-49006451](https://github.com/DrakeDong0/CSED342-HW8-49006451)
+
 Implement a small GPT language model based on a decoder-only Transformer. Problems 1 and 2 are worth 100 points in total. Problem 3 is optional and offers up to 20 additional points.
 
 ## Results
 
-Complete this table after training the baseline model (Problem 2). Include the same table in your report.
+Results from the completed baseline training run (Problem 2). The same table is included in the report.
 
 | Model | Validation PPL ↓ | Test PPL ↓ | Parameters |
 | :--- | ---: | ---: | ---: |
@@ -56,11 +58,11 @@ Problem 3 is optional and assessed qualitatively for up to 20 additional points,
 
 ## 1. Setup
 
-Open the [course repository](https://github.com/CSED342-Postech/HW8), click **Use this template**, and create your own public repository named `CSED342-HW8-STUDENT_ID`. Replace `STUDENT_ID` with your student ID and `YOUR_USERNAME` with your GitHub username in the following commands:
+This is the completed submission for student ID 49006451, based on the [course template](https://github.com/CSED342-Postech/HW8). Clone the submission repository with:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/CSED342-HW8-STUDENT_ID.git
-cd CSED342-HW8-STUDENT_ID
+git clone https://github.com/DrakeDong0/CSED342-HW8-49006451.git
+cd CSED342-HW8-49006451
 ```
 
 Run the remaining commands from your repository root. The prepared TinyStories files and tokenizer are supplied in `data/tinystories_bpe/`. No separate download or preprocessing is needed. Do not change the data or tokenizer.
