@@ -113,5 +113,3 @@ python sample.py --checkpoint runs/baseline_reproduction/best.pt \
 [1] CSED342, Assignment 8: Implementing a GPT Language Model, Fall 2026. Course handout included as assign8.pdf.
 
 [2] CSED342-Postech, HW8 starter code and README. https://github.com/CSED342-Postech/HW8.
-
-OpenAI Codex was used for coding, checking results, and editing this report. The plot and PDF were made with Matplotlib and ReportLab.
