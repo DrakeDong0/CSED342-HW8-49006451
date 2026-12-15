@@ -1,9 +1,7 @@
-# Problem 3 (OPTIONAL): edit this file to try a refinement.
-# Use model_refined_config.py to change model settings.
-# Reuse your completed Problem 2 implementations or implement alternatives.
-# You may modify the architecture and training methods in this file.
-# Optional hooks: configure_optimizer(model, settings), learning_rate(step, settings).
-"""Independent model implementation for Problem 3."""
+"""Problem 3: pre-normalized GPT. See model_prenorm.py for the first ablation.
+
+Pre-LN reference: https://proceedings.mlr.press/v119/xiong20b.html
+"""
 import math
 import torch
 from torch import nn
@@ -45,7 +43,10 @@ class CausalSelfAttention(nn.Module):
         )
 
     def forward(self, x):
-        """Masked multi-head attention."""
+        """2a: Masked multi-head attention.
+        Compute scaled dot-product attention for each head. Future tokens
+        must have zero attention weight. The code prepares Q, K, V and joins the heads.
+        """
         batch_size, length, embedding_size = x.shape
         q, k, v = self.c_attn(x).chunk(3, dim=-1)
         # Each of q, k, v has shape (B, number of heads, T, head size).
@@ -53,8 +54,14 @@ class CausalSelfAttention(nn.Module):
                    .transpose(1, 2) for a in (q, k, v)]
         # True means the query may attend to the key position.
         mask = self.causal_mask[:, :, :length, :length]
-        # Copy your implementation of 2a from model.py or implement an alternative.
-        raise NotImplementedError("Implement attention for Problem 3")
+        # Inputs: q, k, v, mask, self.head_dim, self.attn_dropout.
+        # Compute scaled dot-product scores, mask future positions before
+        # softmax, apply attention dropout, and aggregate the Value vectors.
+        # Output: out (same shape as v). Do not use prebuilt attention.
+        scores = (q @ k.transpose(-2, -1)) / math.sqrt(self.head_dim)
+        scores = scores.masked_fill(~mask, float("-inf"))
+        weights = self.attn_dropout(F.softmax(scores, dim=-1))
+        out = weights @ v
         out = out.transpose(1, 2).reshape(batch_size, length, embedding_size)
         return self.resid_dropout(self.c_proj(out))
 
@@ -80,9 +87,12 @@ class Block(nn.Module):
         self.mlp = MLP(config)
 
     def forward(self, x):
-        """Transformer block."""
-        # Copy your implementation of 2b from model.py or implement an alternative.
-        raise NotImplementedError("Implement Transformer block for Problem 3")
+        """Pre-LN block; normalization is inside each residual branch."""
+        # Inputs: x, self.attn, self.mlp, self.ln_1, self.ln_2.
+        # Perform Add & Norm after attention, then after FeedForward.
+        # Output: return updated embeddings (same shape as x).
+        x = x + self.attn(self.ln_1(x))
+        return x + self.mlp(self.ln_2(x))
 
 
 class GPT(nn.Module):
@@ -93,6 +103,7 @@ class GPT(nn.Module):
         self.wpe = nn.Embedding(config.block_size, config.n_embd)
         self.drop = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList([Block(config) for _ in range(config.n_layer)])
+        self.ln_f = nn.LayerNorm(config.n_embd, eps=1e-5)
         # Unembedding: map each embedding to scores for the vocabulary.
         self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
         self.apply(self._init_weights)
@@ -112,12 +123,19 @@ class GPT(nn.Module):
             nn.init.zeros_(module.bias)
 
     def forward(self, idx):
-        """Predict next-token logits of shape (B, T, V), where V=512."""
+        """2c: Predict next-token logits of shape (B, T, V), where V=512."""
         positions = torch.arange(idx.shape[1], device=idx.device)
         token_embeddings = self.wte(idx)
         position_embeddings = self.wpe(positions)
-        # Copy your implementation of 2c from model.py or implement an alternative.
-        raise NotImplementedError("Implement GPT forward for Problem 3")
+        # Inputs: token_embeddings, position_embeddings, self.drop,
+        # self.blocks, self.lm_head.
+        # Combine the embeddings, apply dropout, pass through the blocks,
+        # and obtain the raw vocabulary scores using the final linear layer.
+        # Output: return logits (B, T, V); do not apply softmax here.
+        x = self.drop(token_embeddings + position_embeddings)
+        for block in self.blocks:
+            x = block(x)
+        return self.lm_head(self.ln_f(x))
 
     def num_parameters(self):
         return sum(parameter.numel() for parameter in self.parameters())
@@ -127,11 +145,13 @@ class GPT(nn.Module):
 
 
 def causal_lm_loss(logits, targets):
-    """Cross-entropy loss for predicting the next token."""
+    """2d: Cross-entropy loss for predicting the next token."""
     scores = logits.reshape(-1, logits.shape[-1])
     correct_tokens = targets.reshape(-1)
-    # Copy your implementation of 2d from model.py or implement an alternative.
-    raise NotImplementedError("Implement next-token loss for Problem 3")
+    # Inputs: scores, correct_tokens (already aligned).
+    # Output: return the mean cross-entropy loss as a scalar tensor.
+    # You may use F.cross_entropy.
+    return F.cross_entropy(scores, correct_tokens)
 
 
 def train_step(model, optimizer, x, y, grad_clip=1.0):
@@ -160,7 +180,7 @@ def select_next_token(scores, temperature=0.0, top_k=None, generator=None):
 
 @torch.no_grad()
 def generate(model, idx, max_new_tokens, temperature=0.0, top_k=None, generator=None):
-    """Generate one token at a time starting from the given prompt."""
+    """2e: Generate one token at a time starting from the given prompt."""
     if max_new_tokens < 0 or temperature < 0 or (top_k is not None and top_k < 1):
         raise ValueError("Use nonnegative length/temperature and positive top_k.")
     was_training = model.training
@@ -168,8 +188,16 @@ def generate(model, idx, max_new_tokens, temperature=0.0, top_k=None, generator=
     try:
         for _ in range(max_new_tokens):
             context = idx[:, -model.config.block_size:]
-            # Copy your implementation of 2e from model.py or implement an alternative.
-            raise NotImplementedError("Implement text generation for Problem 3")
+            # Inputs: model, idx, context, select_next_token (provided above),
+            # temperature, top_k, generator.
+            # Predict the next token from the last position of context,
+            # choose it with the helper, and append it to the full idx.
+            # Output: update idx by adding one token per sequence.
+            scores = model(context)[:, -1, :]
+            next_token = select_next_token(
+                scores, temperature, top_k, generator
+            )
+            idx = torch.cat((idx, next_token), dim=1)
         return idx
     finally:
         model.train(was_training)
