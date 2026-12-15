@@ -1,0 +1,19 @@
+test_2a_attention_shape_and_mask (test_model.ModelTests.test_2a_attention_shape_and_mask) ... ok
+test_2b_block (test_model.ModelTests.test_2b_block) ... ok
+test_2c_forward (test_model.ModelTests.test_2c_forward) ... ok
+test_2d_loss (test_model.ModelTests.test_2d_loss) ... ok
+test_2e_generation (test_model.ModelTests.test_2e_generation) ... ok
+test_batch_alignment (test_model.ModelTests.test_batch_alignment) ... ok
+test_config_and_parameter_count (test_model.ModelTests.test_config_and_parameter_count) ... ok
+test_causality_and_gradients (test_refined.RefinedTests.test_causality_and_gradients) ... ok
+test_generation_past_context (test_refined.RefinedTests.test_generation_past_context) ... ok
+test_identity_residual_path (test_refined.RefinedTests.test_identity_residual_path) ... ok
+test_parameter_limits_and_tied_weights (test_refined.RefinedTests.test_parameter_limits_and_tied_weights) ... ok
+test_rotary_relative_positions (test_refined.RefinedTests.test_rotary_relative_positions) ... ok
+test_rotary_values (test_refined.RefinedTests.test_rotary_values) ... ok
+test_roundtrip (test_tokenizer.TokenizerTests.test_roundtrip) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.702s
+
+OK
