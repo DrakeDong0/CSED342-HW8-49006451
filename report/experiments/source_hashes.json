@@ -1,0 +1,11 @@
+{
+  "model.py": "ff8f825e86cfb8009aba2f043466fdccf76a56e4ca354ca058b7cb75c7fb9000",
+  "model_refined.py": "10b96b471a6893486f9639ed8547de502e86aa79d3d1e035dc6c9922ac900491",
+  "model_refined_config.py": "033e32462c8abe9b5e0b97e46b60be3315e04c5d00986f3204a09fe25e4b8b15",
+  "model_prenorm.py": "cd24d7d1684d1678382a9e5dbe0627b85dc2340068e631390bb8df2d857d67e1",
+  "train.py": "05728b4d938b753551bd8519f152d911a889012ca76e0bb239a19b698ee6c482",
+  "evaluate.py": "0b2250247a5a59e366ab3fb5e69be073dac2dd47b8251bb2a012b4683a8d8a73",
+  "data.py": "88238abd7fa23e9d331d2ad04fee760c9091e06ef178881e2ffd48731cbce8ec",
+  "configs/small.json": "8c36206c868f0ccb3da5cc358550caf433d291467c9fd244527d3ba8ff540bb8",
+  "configs/refined_lr.json": "f780cfbfe36a3ae692fd8d01dcb83275f20ce11a97c007a0fd9d73e789c22962"
+}

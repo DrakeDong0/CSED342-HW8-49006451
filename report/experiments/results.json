@@ -1,0 +1,45 @@
+[
+  {
+    "id": "prenorm",
+    "label": "Pre-LN",
+    "module": "model_prenorm",
+    "config": "configs/small.json",
+    "checkpoint": "runs/prenorm/best.pt",
+    "model_config": {
+      "vocab_size": 512,
+      "block_size": 128,
+      "n_layer": 6,
+      "n_head": 8,
+      "n_embd": 256,
+      "dropout": 0.1,
+      "positional_encoding": "learned"
+    },
+    "train_config": {
+      "batch_size": 16,
+      "max_steps": 5000,
+      "learning_rate": 0.0003,
+      "weight_decay": 0.1,
+      "grad_clip": 1.0,
+      "warmup_steps": 50,
+      "min_lr_ratio": 0.1,
+      "eval_interval": 100,
+      "eval_batch_size": 16,
+      "seed": 2026
+    },
+    "validation": {
+      "nll": 1.926458995078791,
+      "perplexity": 6.865157593779894,
+      "nll_sum": 216713.15173339844,
+      "bits_per_byte": 1.1928554396599482,
+      "n_tokens": 112493,
+      "n_scored_bytes": 262103,
+      "block_size": 128,
+      "evaluation_scheme": "disjoint_predictions_block_reset_v1",
+      "tokenizer": "bpe",
+      "vocab_size": 512,
+      "split": "val",
+      "checkpoint_step": 5000,
+      "parameters": 4902912
+    }
+  }
+]
