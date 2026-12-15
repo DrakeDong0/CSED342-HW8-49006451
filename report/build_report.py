@@ -258,16 +258,8 @@ for kind, value in blocks:
     else:
         story.append(Paragraph(escape(value).replace("\n", "<br/>"), styles[kind]))
 
-def footer(canvas, doc):
-    canvas.saveState()
-    canvas.setFont("DejaVu", 8)
-    canvas.setFillColor(colors.HexColor("#555555"))
-    canvas.drawString(56, 28, "CSED342 HW8  |  49006451")
-    canvas.drawRightString(556, 28, str(doc.page))
-    canvas.restoreState()
-
 doc = SimpleDocTemplate(str(REPORT / "final_report.pdf"), pagesize=(612, 792),
                         leftMargin=56, rightMargin=56, topMargin=42, bottomMargin=46,
                         title="CSED342 HW8 Implementing a GPT Language Model", author="49006451")
-doc.build(story, onFirstPage=footer, onLaterPages=footer)
+doc.build(story)
 print(f"Wrote {REPORT / 'final_report.pdf'}")
