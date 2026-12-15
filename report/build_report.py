@@ -76,164 +76,115 @@ def table(rows, widths): blocks.append(("table", (rows, widths)))
 def code(text): blocks.append(("code", text))
 def page(): blocks.append(("page", None))
 
-title("Implementing a GPT Language Model")
-p("CSED342 Assignment 8 | Student ID 49006451 | Problems 1 and 2")
-p("This report explains the Transformer components, documents the five model implementations, "
-  "and evaluates a baseline trained from scratch on the supplied TinyStories subset. The baseline "
-  f"has {val['parameters']:,} parameters. After the required 5,000 steps, its selected checkpoint "
-  f"achieves validation PPL {val['perplexity']:.4f} and test PPL {test['perplexity']:.4f}.")
-h("Problem 1a  Self-attention")
-p("For each input token representation x, learned linear projections form a Query q, a Key k, "
-  "and a Value v. A Query describes the information that the current token seeks. Each Key "
-  "describes what its token can be matched against, and its Value contains information that can "
-  "be passed to other positions. Query and Key vectors determine relevance; Value vectors "
-  "supply the content of the resulting representation.")
+title("Assignment 8  GPT Language Model")
+p("CSED342 | Student ID 49006451")
+h("1a  Self-attention")
+p("Query, Key, and Value are three learned projections of a token's representation. The Query "
+  "is used to look for relevant information, the Key is used to decide how well another token "
+  "matches that Query, and the Value is the information taken from that token.")
 equation("Attention(Q, K, V) = softmax(QK^T / sqrt(d_k)) V")
-p("First, take the dot product of each Query with each Key. A row of QK^T contains one query's "
-  "compatibility scores for the available keys. Divide by sqrt(d_k), where d_k is the Key "
-  "dimension. This controls the growth of score magnitudes with vector dimension and helps "
-  "avoid excessively concentrated softmax distributions. Apply softmax across the key positions "
-  "in each row. The resulting nonnegative attention weights sum to one. Finally, multiply the "
-  "weights by V to obtain a weighted sum of Value vectors for each query.")
-p("For example, permitted scaled scores [2, 1, 0] give weights approximately [0.665, 0.245, "
-  "0.090]. For Values [1, 0], [0, 1], and [1, 1], the output is approximately [0.755, 0.335]. "
-  "The first Value contributes most because its Key has the highest compatibility with the Query.")
-h("Problem 1b  Multiple heads and causal masking")
-p("Different attention heads have separate learned projections and can represent different "
-  "relationships or feature subspaces at the same time. For example, one head might emphasize "
-  "nearby words while another relates a pronoun to an earlier character. Such roles are learned, "
-  "rather than assigned to individual heads. Head outputs are concatenated and projected back "
-  "to the embedding dimension. In this baseline, eight heads each use dimension 256 / 8 = 32.")
-table([["Query token", "Tokens it may attend to"],
-       ["I", "I"], ["like", "I, like"], ["cats", "I, like, cats"]], [105, 395])
-p("The decoder predicts the following token using only the prefix available at generation time. "
-  "Allowing future tokens during training would reveal information about the target that is "
-  "unavailable during generation. The causal mask therefore permits the current position and "
-  "all earlier positions. Disallowed scores become negative infinity before softmax, so their "
-  "attention weights are zero. Masking before softmax also normalizes the permitted positions correctly.")
+p("For each Query, the model takes its dot product with every Key. A larger dot product gives "
+  "that token a higher score. These scores are divided by sqrt(d_k), where d_k is the Key "
+  "dimension, so that increasing the vector size does not make the scores too large. "
+  "Softmax is then applied across the Key positions to turn the scores into weights that sum "
+  "to one. The output is the weighted sum of the Value vectors. A token with a larger weight "
+  "contributes more of its Value to the result.")
+p("For example, if two tokens receive weights 0.8 and 0.2, the attention output is "
+  "0.8v_1 + 0.2v_2. The Query and Key determine these weights; the Values determine what "
+  "information is combined.")
+h("1b  Multi-head attention and masking")
+p("A single attention head produces one set of attention weights at each position. Multiple "
+  "heads let the model use several sets of weights, based on different learned projections. "
+  "One head could focus on nearby words while another connects a pronoun to a name earlier "
+  "in the sentence. The heads are not assigned these roles in advance. Their outputs are "
+  "concatenated and passed through a linear projection. The baseline has eight heads, each "
+  "with dimension 256 / 8 = 32.")
+p("For the three tokens 'I', 'like', and 'cats', the allowed attention positions are:")
+table([["Token", "Can attend to"], ["I", "I"], ["like", "I, like"],
+       ["cats", "I, like, cats"]], [105, 395])
+p("Future tokens must be masked because the model is predicting the next token from the "
+  "prefix. For example, when predicting 'cats' after 'I like', it must not see 'cats' in the "
+  "input at a later position. Otherwise, training would give it information that it will not "
+  "have during generation. Setting future attention scores to negative infinity before "
+  "softmax gives those positions zero weight.")
 
 page()
-h("Problem 1c  Positions and autoregressive generation")
-p("Self-attention without positional information does not directly distinguish the order of "
-  "the input representations: permuting them permutes its outputs. Word order changes meaning, "
-  "as in 'the dog chased the cat' versus 'the cat chased the dog.' Positional embeddings give "
-  "the model an explicit representation of each token's location. This baseline learns a "
-  "256-dimensional vector for each of the 128 context positions and adds it to the token embedding.")
-p("Generation begins by encoding a prompt using the supplied BPE tokenizer. The model combines "
-  "token and position embeddings and processes them through six causal Transformer blocks. "
-  "The final linear layer, also called unembedding, maps each 256-dimensional representation "
-  "to 512 raw vocabulary scores, or logits. A softmax can turn these scores into next-token "
-  "probabilities; logits themselves are used for training loss.")
-p("To extend the prompt, generation uses the logits at the last context position. It either "
-  "chooses the highest-scoring token or samples from the distribution, appends that token, "
-  "and repeats with the updated prefix. Each appended token becomes input for the next "
-  "prediction. Once the prefix exceeds 128 tokens, only its most recent 128 tokens are fed "
-  "to the model, while the returned sequence retains the full prompt and continuation. "
-  "The final token IDs are decoded back into text. The baseline shares the unembedding "
-  "weight matrix with its token embedding matrix.")
-h("Problem 2 Part A  Implementation")
-p("Only the five designated BEGIN_YOUR_CODE / END_YOUR_CODE regions in model.py were changed. "
-  "All supplied layers, architecture and training configuration, tokenizer, dataset, training "
-  "loop, and evaluation scripts were retained. No pretrained weights, prebuilt attention "
-  "functions, or Transformer modules were used.")
-h("2a  Masked multi-head attention")
-p("The provided code projects and reshapes Q, K, and V to [B, H, T, 32]. The implementation "
-  "computes Q @ K.transpose(-2, -1), divides by sqrt(32), and replaces future scores with "
-  "negative infinity using the sliced causal mask. Softmax is applied along the key dimension, "
-  "followed by the supplied attention dropout. Multiplying these weights by V produces "
-  "[B, H, T, 32]. The supplied code rejoins heads and applies the output projection and dropout.")
-equation("A = softmax(mask(QK^T / sqrt(32)))\nhead_output = dropout(A) V")
-h("2b  Transformer block")
-p("The block uses the lecture's Add & Norm order: attention is added to its input, and "
-  "LayerNorm is applied to that sum. The MLP then processes this normalized representation; "
-  "its output is added back, followed by the second LayerNorm. Normalization thus occurs "
-  "after each residual addition, as required by the baseline.")
+h("1c  Positional encoding and generation")
+p("Self-attention alone has no explicit representation of a token's position. Word order "
+  "matters: 'the dog chased the cat' and 'the cat chased the dog' use the same words but "
+  "mean different things. Positional embeddings supply this missing information. In the "
+  "baseline, each position has a learned 256-dimensional vector that is added to the token embedding.")
+p("To generate text, the prompt is first converted to token IDs. The model adds token and "
+  "position embeddings, then passes them through the Transformer blocks. The final linear "
+  "layer, or unembedding, converts each 256-dimensional output into 512 vocabulary scores. "
+  "The scores at the last position are used to choose the next token, either by taking the "
+  "largest score or by sampling from the softmax distribution. That token is appended to "
+  "the prompt, and the process repeats. Once the sequence exceeds 128 tokens, only the "
+  "last 128 are used as input for the next prediction.")
+h("2A  Implementation")
+p("I completed the five TODO regions in model.py and kept the supplied model and training settings.")
+p("2a. I computed the attention scores as Q @ K.transpose(-2, -1), divided by the square "
+  "root of the head dimension, and masked future positions before softmax. After attention "
+  "dropout, multiplying the weights by V gives the output for each head. The supplied code "
+  "handles splitting and joining the heads and the output projection.")
+p("2b. The block applies attention, adds the residual, and then applies LayerNorm. It "
+  "repeats the same order for the MLP, matching the Add & Norm arrangement in the assignment.")
 equation("u = LayerNorm_1(x + Attention(x))\ny = LayerNorm_2(u + MLP(u))")
+p("2c. The forward pass adds the token and position embeddings, applies dropout, and runs "
+  "the result through all six blocks. The final linear layer returns logits of shape "
+  "[B, T, 512]. There is no softmax in this step.")
+p("2d. The data loader already supplies the next-token targets, so I used F.cross_entropy "
+  "on the flattened logits and targets without shifting them again. This returns the mean "
+  "negative log-likelihood over the batch.")
+p("2e. Generation takes the logits from the last context position, calls the supplied "
+  "select_next_token helper, and appends the chosen token to the full sequence. The "
+  "surrounding code handles the context limit and switches the model to evaluation mode.")
+p("All eight provided tests passed. Extra checks also passed for attention against a "
+  "per-head calculation, finite gradients, and generation with a long prompt. The full "
+  "test output is in report/test_results.txt.")
 
 page()
-h("2c  GPT forward pass")
-p("Token embeddings have shape [B, T, 256], and position embeddings have shape [T, 256]. "
-  "Adding them broadcasts positions across the batch. After embedding dropout, the combined "
-  "representations pass through all six blocks. The final linear layer yields logits with "
-  "shape [B, T, 512]. No softmax or additional normalization layer is inserted into this forward pass.")
-h("2d  Next-token cross-entropy")
-p("The provided data loader already aligns each input token with the following token. For "
-  "example, input [12, 300, 87] is paired with targets [300, 87, 42]. The implementation "
-  "does not shift targets again. The prepared logits and targets are flattened to [B*T, 512] "
-  "and [B*T], then F.cross_entropy returns a scalar mean negative log-likelihood.")
-equation("L = -(1 / N) sum_i log p(target_i | prefix_i)\nPPL = exp(L)")
-p("Cross-entropy accepts raw logits and handles probability normalization internally. With "
-  "uniform predictions across 512 tokens, the expected loss is ln(512), approximately 6.2383, "
-  "and PPL is 512. Lower PPL means the model assigns higher geometric-mean probability to "
-  "the correct next tokens under the same dataset, tokenizer, and evaluation procedure.")
-h("2e  Text generation")
-p("At each iteration, the model predicts from the cropped context and extracts logits at "
-  "the last position. The supplied select_next_token helper implements greedy selection for "
-  "temperature zero, or temperature-scaled sampling with optional top-k filtering otherwise. "
-  "The selected token is concatenated to the full sequence. The surrounding supplied code "
-  "disables gradients and dropout for generation and restores the model's original training "
-  "mode afterward.")
-h("Verification")
-p("All eight provided unittest tests passed: attention shape and causal masking, the "
-  "Transformer block, GPT forward shape and causality, next-token loss and its gradient, "
-  "generation, batch target alignment, baseline parameter count and tied weights, and "
-  "tokenizer round-trip behavior. The exact test output is retained in report/test_results.txt.")
-p("Additional checks compared attention against an independent calculation that loops over "
-  "individual queries and heads, and verified finite gradients through every parameter and "
-  "a successful optimizer update on a small test model. Generation checks covered a prompt "
-  "longer than its context, preservation of the full prompt, zero requested tokens, restoration "
-  "of training mode, and repeatable sampling with an explicitly seeded CPU generator. All passed.")
-
-page()
-h("Problem 2 Part B  Training and evaluation")
-p("The model was trained from scratch using the supplied TinyStories data and fixed "
-  "512-token byte-level BPE tokenizer. The splits contain 3,457,246 training tokens, "
-  "112,494 validation tokens, and 112,084 test tokens. Data and tokenizer integrity checks "
-  "in the provided loader passed. Training updates used the training split; checkpoint "
-  "selection used validation loss. The test split was evaluated after training.")
-p("Training used batch size 16, 5,000 steps, and seed 2026. AdamW used betas (0.9, 0.95), "
-  "peak learning rate 0.0003, and weight decay 0.1. Gradient clipping used maximum norm 1.0. "
-  "Warmup lasted 50 steps, and the learning-rate floor was 10% of the peak. Validation "
-  "was evaluated initially and every 100 steps with evaluation batch size 16. Model dropout was 0.1, "
-  "and the supplied two-layer MLP used GELU.")
-p("After linear warmup, the supplied learning-rate schedule decays with a cosine curve. "
-  "Weight decay is applied to parameters with at least two dimensions, as configured by "
-  "the provided trainer. No baseline hyperparameters were overridden. The run processed "
-  f"{summary['tokens_seen']:,} target tokens in total. It used Python 3.12.15 and "
-  f"PyTorch {summary['environment']['torch']} on an Apple M2 via MPS. "
-  f"Measured training wall time was {summary['wall_seconds']/60:.2f} minutes.")
+h("2B  Training and results")
+p("I trained the baseline from scratch on the provided TinyStories subset with the fixed "
+  "512-token BPE tokenizer. The training, validation, and test splits contain 3,457,246, "
+  "112,494, and 112,084 tokens respectively. The model has six blocks, embedding size "
+  "256, eight attention heads, and context length 128.")
+p("The run used the default batch size of 16, 5,000 steps, and seed 2026. AdamW used a "
+  "peak learning rate of 0.0003, weight decay 0.1, and betas (0.9, 0.95). The learning "
+  "rate warmed up for 50 steps and then followed the supplied cosine schedule. Dropout "
+  "was 0.1 and the gradient clipping norm was 1.0. No settings were changed.")
+p(f"Training ran on the Apple M2 GPU through MPS, using Python 3.12.15 and PyTorch "
+  f"{summary['environment']['torch']}. It took {summary['wall_seconds']/60:.2f} minutes "
+  f"and processed {summary['tokens_seen']:,} target tokens. Validation was evaluated "
+  "before training and every 100 steps. The checkpoint with the lowest validation loss "
+  "was used for both final evaluations.")
 table([["Model", "Validation PPL", "Test PPL", "Parameters"],
-       ["Baseline (Problem 2)", f"{val['perplexity']:.4f}", f"{test['perplexity']:.4f}", f"{val['parameters']:,}"]],
-      [190, 110, 100, 100])
-p(f"The best checkpoint was selected at step {summary['best_step']:,}, with validation "
-  f"mean cross-entropy {val['nll']:.6f}; test mean cross-entropy was {test['nll']:.6f}. "
-  f"Validation PPL fell from {history[0]['perplexity']:.4f} before training to "
-  f"{val['perplexity']:.4f} at the selected checkpoint. The same checkpoint was used for both evaluations.")
-p("Test PPL is slightly lower than validation PPL. Both splits therefore show similar prediction "
-  "performance in this run, but the difference alone does not establish statistical significance. "
-  "Only one training seed was used, and the model was not selected using test performance.")
+       ["Baseline", f"{val['perplexity']:.4f}", f"{test['perplexity']:.4f}", f"{val['parameters']:,}"]],
+      [170, 120, 100, 110])
+p(f"The best checkpoint was at step {summary['best_step']:,}. Its validation cross-entropy "
+  f"was {val['nll']:.6f}, and its test cross-entropy was {test['nll']:.6f}. Perplexity "
+  "is exp(cross-entropy), so lower values mean the model assigned higher probabilities "
+  "to the correct next tokens.")
 blocks.append(("image", "training_curve.png"))
-p("Figure 1. Validation perplexity over all scheduled evaluations. The logarithmic vertical "
-  "axis makes later changes visible alongside the large initial decrease.")
-p("The evaluator scores each target token after the first exactly once, using consecutive "
-  "blocks of up to 128 tokens and resetting context at block boundaries. It sums token "
-  "losses before dividing by the total number of targets, including the final partial block. "
-  "Consequently, these PPL values describe this supplied evaluation protocol; they are not "
-  "directly comparable with results using a different tokenizer or context procedure.")
+p("Figure 1. Validation perplexity during training, shown on a log scale.")
+p(f"Validation PPL dropped quickly early in training, from {history[0]['perplexity']:.2f} "
+  f"before training to {history[10]['perplexity']:.2f} at step 1,000. The later decrease "
+  f"was slower, reaching {val['perplexity']:.4f} at step 5,000. Test PPL was slightly "
+  "lower than validation PPL. The test split was evaluated after training and was not "
+  "used to choose the checkpoint.")
+p("The provided evaluator scores each token after the first once, using blocks of up to "
+  "128 tokens and resetting the context between blocks. The reported PPL values use this procedure.")
 
 page()
-h("Generated text and discussion")
-p("The following is the unedited output of sample.py, including the prompt. Generation used "
-  "128 new BPE tokens, temperature 0.8, top-k 40, and seed 2026 on the same MPS device.")
+h("Generated text")
+p("Prompt: 'Once upon a time'. The sample below uses 128 new tokens, temperature 0.8, "
+  "top-k 40, and seed 2026. It is copied directly from sample.py.")
 blocks.append(("sample", sample))
-# This short analysis is written after inspecting the actual generated text.
 p((REPORT / "sample_discussion.txt").read_text().strip())
-p("One generated example does not establish reliable long-range coherence. The 128-token "
-  "context limits accessible story history, and the fixed generation budget can end mid-story.")
-h("Reproduction")
-p("Install requirements.txt in a Python 3.12 environment and run from the repository root. "
-  "The fresh baseline_reproduction directory preserves the submitted checkpoint. The reported "
-  "run used the defaults on MPS. Results can vary across devices or PyTorch versions.")
+h("Commands")
+p("The following commands reproduce the run. A new output directory is used because "
+  "runs/baseline/best.pt already contains the submitted checkpoint. The original run "
+  "used --device auto, which selected MPS on this machine.")
 code('python -m unittest discover -s tests -v\n'
      'python train.py --out runs/baseline_reproduction --device auto\n'
      'python evaluate.py \\\n'
@@ -242,17 +193,13 @@ code('python -m unittest discover -s tests -v\n'
      '  --checkpoint runs/baseline_reproduction/best.pt --split test\n'
      'python sample.py --checkpoint runs/baseline_reproduction/best.pt \\\n'
      '  --prompt "Once upon a time"')
-p("The submitted checkpoint is runs/baseline/best.pt. Measured metrics, validation history, "
-  "generated output, and test results are retained under report/.")
-h("References and tools")
-p("[1] CSED342. Assignment 8: Implementing a GPT Language Model. Course handout, assign8.pdf, "
-  "Fall 2026. Source of the problem statements, attention equation, baseline, and evaluation requirements.")
-p("[2] CSED342-Postech. HW8 starter repository and README. "
-  "https://github.com/CSED342-Postech/HW8. Supplied model scaffolding, data, tokenizer, training loop, "
-  "tests, and evaluation procedure.")
-p("OpenAI Codex assisted with implementation, explanatory text, verification, and report preparation. "
-  "All reported training and evaluation measurements were produced by executing the supplied "
-  "scripts with the completed baseline. Matplotlib and ReportLab were used for the figure and PDF.")
+h("References")
+p("[1] CSED342, Assignment 8: Implementing a GPT Language Model, Fall 2026. "
+  "Course handout included as assign8.pdf.")
+p("[2] CSED342-Postech, HW8 starter code and README. "
+  "https://github.com/CSED342-Postech/HW8.")
+p("OpenAI Codex was used for coding, checking results, and editing this report. "
+  "The plot and PDF were made with Matplotlib and ReportLab.")
 
 
 # Markdown is an editable companion to the submitted PDF.
@@ -273,22 +220,22 @@ for kind, value in blocks:
 (REPORT / "report.md").write_text("\n\n".join(markdown) + "\n")
 
 font_dir = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
-for name, filename in [("DejaVu", "DejaVuSans.ttf"), ("DejaVu-Bold", "DejaVuSans-Bold.ttf"),
+for name, filename in [("DejaVu", "DejaVuSerif.ttf"), ("DejaVu-Bold", "DejaVuSerif-Bold.ttf"),
                        ("DejaVu-Mono", "DejaVuSansMono.ttf")]:
     pdfmetrics.registerFont(TTFont(name, str(font_dir / filename)))
 styles = {
-    "title": ParagraphStyle("Title", fontName="DejaVu-Bold", fontSize=19, leading=23, spaceAfter=12),
+    "title": ParagraphStyle("Title", fontName="DejaVu-Bold", fontSize=18, leading=22, spaceAfter=12),
     "heading": ParagraphStyle("Heading", fontName="DejaVu-Bold", fontSize=12, leading=16,
-                              spaceBefore=11, spaceAfter=7, keepWithNext=True),
-    "paragraph": ParagraphStyle("Body", fontName="DejaVu", fontSize=9.3, leading=13.6, spaceAfter=8),
-    "sample": ParagraphStyle("Sample", fontName="DejaVu", fontSize=9.3, leading=13.6,
+                              spaceBefore=10, spaceAfter=6, keepWithNext=True),
+    "paragraph": ParagraphStyle("Body", fontName="DejaVu", fontSize=10, leading=14, spaceAfter=7),
+    "sample": ParagraphStyle("Sample", fontName="DejaVu", fontSize=10, leading=14,
                              leftIndent=12, rightIndent=12, spaceAfter=12),
     "equation": ParagraphStyle("Equation", fontName="DejaVu-Mono", fontSize=9, leading=14,
                                alignment=TA_CENTER, spaceBefore=3, spaceAfter=10),
     "code": ParagraphStyle("Code", fontName="DejaVu-Mono", fontSize=7.6, leading=11.5,
                            spaceBefore=3, spaceAfter=10),
-    "cell": ParagraphStyle("Cell", fontName="DejaVu", fontSize=8.5, leading=12),
-    "header": ParagraphStyle("HeaderCell", fontName="DejaVu-Bold", fontSize=8.5, leading=12),
+    "cell": ParagraphStyle("Cell", fontName="DejaVu", fontSize=9, leading=12),
+    "header": ParagraphStyle("HeaderCell", fontName="DejaVu-Bold", fontSize=9, leading=12),
 }
 story = []
 for kind, value in blocks:
