@@ -16,7 +16,11 @@ Complete this table after training the baseline model (Problem 2). Include the s
 
 | Model | Validation PPL ↓ | Test PPL ↓ | Parameters |
 | :--- | ---: | ---: | ---: |
-| Baseline (Problem 2) | [TODO] | [TODO] | [TODO] |
+| Baseline (Problem 2) | 8.1726 | 8.0198 | 4,902,400 |
+
+Problems 1 and 2 are complete. All eight provided tests passed. The baseline was trained from scratch for the full 5,000 steps with batch size 16 and the unchanged supplied settings. Validation selected the checkpoint at step 5,000. This run used Python 3.12.15, PyTorch 2.15.0, and the Apple M2 GPU through MPS; training wall time was 440.85 seconds. Problem 3 was not attempted.
+
+Measured results and supporting artifacts: [metrics](report/metrics.json), [validation history](report/training_history.csv), [generated example](report/generated.txt), and [test output](report/test_results.txt). The [editable report](report/report.md) covers the written answers, implementation, results, and generation discussion.
 
 **Report:** [Final report PDF](report/final_report.pdf) (create the `report/` directory yourself).
 
@@ -112,7 +116,18 @@ python evaluate.py --checkpoint runs/baseline/best.pt --split test
 python sample.py --checkpoint runs/baseline/best.pt --prompt "Once upon a time"
 ```
 
-`--device auto` selects an available CUDA, or CPU device. Use `--device cuda:0` for a specific GPU. Default training uses batch size 16, 5,000 steps, and the provided model and training settings.
+`--device auto` selects an available CUDA, MPS, or CPU device. Use `--device cuda:0` for a specific GPU. Default training uses batch size 16, 5,000 steps, and the provided model and training settings.
+
+The commands above record the completed baseline run. The submitted checkpoint can be evaluated and sampled directly. To train again after cloning, use a fresh output directory because `runs/baseline/` already contains the submitted checkpoint:
+
+```bash
+python train.py --out runs/baseline_reproduction --device auto
+python evaluate.py --checkpoint runs/baseline_reproduction/best.pt --split val
+python evaluate.py --checkpoint runs/baseline_reproduction/best.pt --split test
+python sample.py --checkpoint runs/baseline_reproduction/best.pt --prompt "Once upon a time"
+```
+
+To rebuild the report from the retained run outputs, install the optional report tools with `python -m pip install -r report/requirements.txt`, then run `python report/build_report.py`. These tools are not needed to run the model. The submitted PDF and editable report are already included. A copy of the run summary and evaluation results is retained in `report/metrics.json`, and the report builder also accepts the retained validation history in `report/training_history.csv`.
 
 Training saves `best.pt`, `last.pt`, and `summary.json` in the output directory. The best checkpoint is selected using the validation loss. Evaluation saves `val_metrics.json` or `test_metrics.json` next to the checkpoint. The sample command prints generated text. Record your full-run results in the table above and include a generated example and a short discussion in your report. Use the provided settings for Problem 2. A separate experiment log is not required.
 
@@ -131,12 +146,7 @@ python evaluate.py --module model_refined --checkpoint runs/refinement/best.pt -
 
 Keep the optional model within 5M parameters and use the same dataset and evaluation procedure, including the fixed BPE tokenizer with vocabulary size 512 and context length 128. If you attempt Problem 3, briefly explain each method you tried, why you chose it, and what the results show. Compare measured validation PPL and parameter counts with the baseline model (Problem 2), and cite any resources used. Optional results do not replace the required result table.
 
-| Method / change (optional) | Validation PPL ↓ | Parameters |
-| :--- | ---: | ---: |
-| Baseline (Problem 2) | [TODO] | [TODO] |
-| Your experiment | [TODO] | [TODO] |
-
-Add rows as needed if you attempt this problem; otherwise, you may omit this table. Make a separate, meaningful commit for each improvement or experiment, and push your changes to GitHub as you work.
+No optional experiments were attempted in this submission. Make a separate, meaningful commit for each improvement or experiment if attempting this problem later, and push your changes to GitHub as you work.
 
 **Evaluation:** Up to 20 additional points will be awarded based on a qualitative assessment of your work, considering the improvement in validation PPL, the variety and depth of the methods attempted, the quality of implementation, and the explanation and analysis of results. A lower PPL alone does not guarantee full credit. Meaningful attempts that do not improve PPL will also be considered.
 
