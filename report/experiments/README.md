@@ -24,7 +24,13 @@ python train.py --module model_refined --out runs/rotary --device auto
 python train.py --module model_refined --config configs/refined_lr.json --out runs/rotary_lr --device auto
 ```
 
-The trainer requires a fresh output directory. To repeat a run after cloning, replace its output path with an unused path, such as `runs/prenorm_reproduction`. The runner can reuse completed local runs when resuming, but a partial run is left intact for inspection.
+The trainer requires a fresh output directory. To repeat a run after cloning, replace its output path with an unused path, such as `runs/prenorm_reproduction`. To repeat all runs while preserving the submitted checkpoints and metrics:
+
+```bash
+python run_bonus.py --out-root runs/bonus_reproduction --artifacts report/experiments_reproduction
+```
+
+The runner can reuse completed local runs when resuming, but a partial run is left intact for inspection.
 
 To evaluate or sample an existing checkpoint, substitute the relevant run directory:
 
