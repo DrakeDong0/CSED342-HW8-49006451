@@ -1,0 +1,58 @@
+{
+  "id": "rotary_lr",
+  "label": "Pre-LN + RoPE, LR 0.0006",
+  "module": "model_refined",
+  "config": "configs/refined_lr.json",
+  "checkpoint": "runs/rotary_lr/best.pt",
+  "model_config": {
+    "vocab_size": 512,
+    "block_size": 128,
+    "n_layer": 6,
+    "n_head": 8,
+    "n_embd": 256,
+    "dropout": 0.1,
+    "positional_encoding": "rotary"
+  },
+  "train_config": {
+    "batch_size": 16,
+    "max_steps": 5000,
+    "learning_rate": 0.0006,
+    "weight_decay": 0.1,
+    "grad_clip": 1.0,
+    "warmup_steps": 50,
+    "min_lr_ratio": 0.1,
+    "eval_interval": 100,
+    "eval_batch_size": 16,
+    "seed": 2026
+  },
+  "validation": {
+    "nll": 1.7077606874770646,
+    "perplexity": 5.5165942571521445,
+    "nll_sum": 192111.12301635742,
+    "bits_per_byte": 1.0574383523855448,
+    "n_tokens": 112493,
+    "n_scored_bytes": 262103,
+    "block_size": 128,
+    "evaluation_scheme": "disjoint_predictions_block_reset_v1",
+    "tokenizer": "bpe",
+    "vocab_size": 512,
+    "split": "val",
+    "checkpoint_step": 5000,
+    "parameters": 4870144
+  },
+  "test": {
+    "nll": 1.6977478676995716,
+    "perplexity": 5.461633209783796,
+    "nll_sum": 190288.6742553711,
+    "bits_per_byte": 1.0477588179514885,
+    "n_tokens": 112083,
+    "n_scored_bytes": 262015,
+    "block_size": 128,
+    "evaluation_scheme": "disjoint_predictions_block_reset_v1",
+    "tokenizer": "bpe",
+    "vocab_size": 512,
+    "split": "test",
+    "checkpoint_step": 5000,
+    "parameters": 4870144
+  }
+}
